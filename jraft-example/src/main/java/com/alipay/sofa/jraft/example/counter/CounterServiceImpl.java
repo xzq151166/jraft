@@ -107,7 +107,7 @@ public class CounterServiceImpl implements CounterService {
             closure.setCounterOperation(op);
             final Task task = new Task();
             task.setData(ByteBuffer.wrap(SerializerManager.getSerializer(SerializerManager.Hessian2).serialize(op)));
-            task.setDone(closure);
+            task.setDone(closure);//传递的数据的协议怎么处理的？真正的处理逻辑在哪里？
             this.counterServer.getNode().apply(task);
         } catch (CodecException e) {
             String errorMsg = "Fail to encode CounterOperation";

@@ -115,7 +115,7 @@ public class BallotBox implements Lifecycle<BallotBoxOptions>, Describer {
             Ballot.PosHint hint = new Ballot.PosHint();
             for (long logIndex = startAt; logIndex <= lastLogIndex; logIndex++) {
                 final Ballot bl = this.pendingMetaQueue.get((int) (logIndex - this.pendingIndex));
-                hint = bl.grant(peer, hint);
+                hint = bl.grant(peer, hint);//[任务提交 8] 统计日志条目是否被大多数确认
                 if (bl.isGranted()) {
                     lastCommittedIndex = logIndex;
                 }
@@ -137,7 +137,7 @@ public class BallotBox implements Lifecycle<BallotBoxOptions>, Describer {
         } finally {
             this.stampedLock.unlockWrite(stamp);
         }
-        this.waiter.onCommitted(lastCommittedIndex);
+        this.waiter.onCommitted(lastCommittedIndex);//[任务执行 11] 等到 log 条目形成共识以后，就直接放入状态机进行 onApply
         return true;
     }
 
@@ -209,7 +209,7 @@ public class BallotBox implements Lifecycle<BallotBoxOptions>, Describer {
                 LOG.error("Node {} fail to appendingTask, pendingIndex={}.", this.opts.getNodeId(), this.pendingIndex);
                 return false;
             }
-            this.pendingMetaQueue.add(bl);
+            this.pendingMetaQueue.add(bl);//[任务执行 2.2] 将投票逻辑任务放入 pending 队列，后面逻辑终将会去除投票逻辑进行统计，并且判断是否票数过半并以此决策是否可以应用
             this.closureQueue.appendPendingClosure(done);
             return true;
         } finally {

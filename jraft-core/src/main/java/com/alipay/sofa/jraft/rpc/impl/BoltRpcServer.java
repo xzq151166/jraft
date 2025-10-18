@@ -121,7 +121,7 @@ public class BoltRpcServer implements RpcServer {
                     }
                 };
 
-                processor.handleRequest(rpcCtx, request);
+                processor.handleRequest(rpcCtx, request);//[通信 0] 最原始的接收客户端的请求入口
             }
 
             @Override
@@ -135,7 +135,7 @@ public class BoltRpcServer implements RpcServer {
                 if (realSelector == null) {
                     return null;
                 }
-                return realSelector::select;
+                return realSelector::select;//[通信 1] 获取线程池进行相应，这里会流向 MpscSingleThreadExecutor
             }
 
             @Override

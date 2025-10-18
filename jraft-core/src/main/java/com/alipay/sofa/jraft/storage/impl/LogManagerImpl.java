@@ -334,12 +334,12 @@ public class LogManagerImpl implements LogManager {
             done.setEntries(entries);
 
             doUnlock = false;
-            if (!wakeupAllWaiter(this.writeLock)) {
+            if (!wakeupAllWaiter(this.writeLock)) {//[任务提交 5] 唤醒任务执行，这里就会衔接 Replicator
                 notifyLastLogIndexListeners();
             }
 
             // publish event out of lock
-            this.diskQueue.publishEvent((event, sequence) -> {
+            this.diskQueue.publishEvent((event, sequence) -> {//[任务提交 6] 提交到队列进行落库
               event.reset();
               event.type = EventType.OTHER;
               event.done = done;
@@ -523,7 +523,7 @@ public class LogManagerImpl implements LogManager {
                         try {
                             final TruncatePrefixClosure tpc = (TruncatePrefixClosure) done;
                             LOG.debug("Truncating storage to firstIndexKept={}.", tpc.firstIndexKept);
-                            ret = LogManagerImpl.this.logStorage.truncatePrefix(tpc.firstIndexKept);
+                            ret = LogManagerImpl.this.logStorage.truncatePrefix(tpc.firstIndexKept);//[任务提交 7] 日志写入
                         } finally {
                             LogManagerImpl.this.nodeMetrics.recordLatency("truncate-log-prefix", Utils.monotonicMs()
                                                                                                  - startMs);
@@ -557,11 +557,11 @@ public class LogManagerImpl implements LogManager {
                 if (!ret) {
                     reportError(RaftError.EIO.getNumber(), "Failed operation in LogStorage");
                 } else {
-                    done.run(Status.OK());
+                    done.run(Status.OK());//任务提交 9.5] 这个 done 其实就是一开始在 “任务提交 4” 中的那个 LeaderStableClosure，也就印证了日志写完后，就会执行 NodeImpl.this.ballotBox.commitAt 选举方法，进行投票
                 }
             }
             if (endOfBatch) {
-                this.lastId = this.ab.flush();
+                this.lastId = this.ab.flush();//[任务提交 10] 日志 flush 到 rocksDB
                 setDiskId(this.lastId);
             }
         }

@@ -44,7 +44,7 @@ public final class RaftServiceFactory {
      */
     public static Node createAndInitRaftNode(final String groupId, final PeerId serverId, final NodeOptions opts) {
         final Node ret = createRaftNode(groupId, serverId);
-        if (!ret.init(opts)) {
+        if (!ret.init(opts)) {//[nodeImpl 创建初始化 1] 隐秘入口
             throw new IllegalStateException("Fail to init node, please see the logs to find the reason.");
         }
         return ret;

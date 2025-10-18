@@ -46,7 +46,7 @@ public abstract class StateMachineAdapter implements StateMachine {
     }
 
     @Override
-    public void onSnapshotSave(final SnapshotWriter writer, final Closure done) {
+    public void onSnapshotSave(final SnapshotWriter writer, final Closure done) {//[状态机 3] 快照保存方法，jraft 在满足某些策略的时候（比如触发某个阈值比如 snapshot_log_index_margin）的时候，会生成快照到本地，这样也可以保证同步性能更好，也可以节省存储
         error("onSnapshotSave");
         runClosure(done, "onSnapshotSave");
     }

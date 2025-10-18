@@ -54,7 +54,7 @@ public class ReadIndexRequestProcessor extends NodeRequestProcessor<ReadIndexReq
         service.handleReadIndexRequest(request, new RpcResponseClosureAdapter<RpcRequests.ReadIndexResponse>() {
 
             @Override
-            public void run(final Status status) {
+            public void run(final Status status) {//[readerIndex0] readerIndex 读机制
                 if (getResponse() != null) {
                     done.sendResponse(getResponse());
                 } else {

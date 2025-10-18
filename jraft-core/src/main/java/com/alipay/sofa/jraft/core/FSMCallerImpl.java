@@ -147,7 +147,7 @@ public class FSMCallerImpl implements FSMCaller {
         @Override
         public void onEvent(final ApplyTask event, final long sequence, final boolean endOfBatch) throws Exception {
             setFsmThread();
-            this.maxCommittedIndex = runApplyTask(event, this.maxCommittedIndex, endOfBatch);
+            this.maxCommittedIndex = runApplyTask(event, this.maxCommittedIndex, endOfBatch);//[状态机 0] 事件驱动的入口，一个 ApplyTaskHandler
         }
 
         private void setFsmThread() {
@@ -405,12 +405,12 @@ public class FSMCallerImpl implements FSMCaller {
         } else {
             if (maxCommittedIndex >= 0) {
                 this.currTask = TaskType.COMMITTED;
-                doCommitted(maxCommittedIndex);
+                doCommitted(maxCommittedIndex);//[状态机 1] 应用共识日志
                 maxCommittedIndex = -1L; // reset maxCommittedIndex
             }
             final long startMs = Utils.monotonicMs();
             try {
-                switch (task.type) {
+                switch (task.type) {//[状态机 2] 任务类型决定运用状态机的哪个方法
                     case COMMITTED:
                         Requires.requireTrue(false, "Impossible");
                         break;
@@ -533,7 +533,7 @@ public class FSMCallerImpl implements FSMCaller {
             final long firstClosureIndex = this.closureQueue.popClosureUntil(committedIndex, closures, taskClosures);
 
             // Calls TaskClosure#onCommitted if necessary
-            onTaskCommitted(taskClosures);
+            onTaskCommitted(taskClosures);//[状态机 0.3] 每执行完一个任务会调用任务的回调通知接口 — 如果实现了这个接口的话
 
             Requires.requireTrue(firstClosureIndex >= 0, "Invalid firstClosureIndex");
             final IteratorImpl iterImpl = new IteratorImpl(this, this.logManager, closures, firstClosureIndex,
@@ -594,7 +594,7 @@ public class FSMCallerImpl implements FSMCaller {
         final long startApplyMs = Utils.monotonicMs();
         final long startIndex = iter.getIndex();
         try {
-            this.fsm.onApply(iter);
+            this.fsm.onApply(iter);//[状态机 0.5] onApply 方法的执行入口
         } finally {
             this.nodeMetrics.recordLatency("fsm-apply-tasks", Utils.monotonicMs() - startApplyMs);
             this.nodeMetrics.recordSize("fsm-apply-tasks-count", iter.getIndex() - startIndex);

@@ -126,7 +126,7 @@ public class RaftGroupService {
         //Adds RPC server to Server.
         NodeManager.getInstance().addAddress(this.serverId.getEndpoint());
 
-        this.node = RaftServiceFactory.createAndInitRaftNode(this.groupId, this.serverId, this.nodeOptions);
+        this.node = RaftServiceFactory.createAndInitRaftNode(this.groupId, this.serverId, this.nodeOptions);//[nodeImpl 创建初始化 0] 关键重要步骤
         if (startRpcServer) {
             this.rpcServer.init(null);
         } else {

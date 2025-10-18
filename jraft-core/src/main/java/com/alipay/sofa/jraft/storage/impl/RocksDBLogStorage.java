@@ -571,7 +571,7 @@ public class RocksDBLogStorage implements LogStorage, Describer {
         this.readLock.lock();
         try {
             final long startIndex = getFirstLogIndex();
-            final boolean ret = saveFirstLogIndex(firstIndexKept);
+            final boolean ret = saveFirstLogIndex(firstIndexKept);//[任务提交 9] RocksDB 存储日志条目
             if (ret) {
                 setFirstLogIndex(firstIndexKept);
             }

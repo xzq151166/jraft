@@ -111,7 +111,7 @@ public class Ballot {
         if (this.oldPeers.isEmpty()) {
             hint.pos1 = -1;
             return hint;
-        }
+        }//[节点启动 2] 选举执行的核心逻辑，quorum 代表需要通过多数派数量，oldQuorum 代表老配置的需要多数派的，在 grant 的时候同时需要 qorum 和 oldQorum，想象一下为什么？旧董事会（oldPeers）还没完全卸任，新董事会（peers）刚刚上任。 任何重大决策都要 两边都过半数同意，才能执行。这样避免了 “新派一上来就篡权”，也避免了 “旧派拒不交接”。也就是说，在集群配置变更过程中，必须确保 新旧配置都认可，才能保证数据一致性和系统安全。这就是 Raft 联合共识机制 的核心
         peer = findPeer(peerId, this.oldPeers, hint.pos1);
         if (peer != null) {
             if (!peer.found) {

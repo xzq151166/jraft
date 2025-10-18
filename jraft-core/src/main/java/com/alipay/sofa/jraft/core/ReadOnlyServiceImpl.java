@@ -127,7 +127,7 @@ public class ReadOnlyServiceImpl implements ReadOnlyService, LastAppliedLogIndex
         public void onEvent(final ReadIndexEvent newEvent, final long sequence, final boolean endOfBatch)
                                                                                                          throws Exception {
             if (newEvent.shutdownLatch != null) {
-                executeReadIndexEvents(this.events);
+                executeReadIndexEvents(this.events);//[readerIndex1] readerIndex 读的事件处理器，主逻辑会执行 executeReadIndexEvents，这里面会确保自己（leader 依然是 leader）readerIndex 的读机制
                 reset();
                 newEvent.shutdownLatch.countDown();
                 return;
@@ -243,7 +243,7 @@ public class ReadOnlyServiceImpl implements ReadOnlyService, LastAppliedLogIndex
         if (states.isEmpty()) {
             return;
         }
-        final ReadIndexRequest request = rb.build();
+        final ReadIndexRequest request = rb.build();//[readerIndex4] readIndex 的核心处理逻辑
         this.node.handleReadIndexRequest(request, new ReadIndexResponseClosure(states, request));
     }
 
@@ -251,8 +251,8 @@ public class ReadOnlyServiceImpl implements ReadOnlyService, LastAppliedLogIndex
         if (events.isEmpty()) {
             return;
         }
-        handleReadIndex(ReadOnlyOption.ReadOnlySafe, events);
-        handleReadIndex(ReadOnlyOption.ReadOnlyLeaseBased, events);
+        handleReadIndex(ReadOnlyOption.ReadOnlySafe, events);//[readerIndex2] 单纯的 readerIndex 读，leader 会想 follow 发送 ReadIndex rpc，确保自身还是 leader，绝对的线性一致性
+        handleReadIndex(ReadOnlyOption.ReadOnlyLeaseBased, events);//[readerIndex3] readIndex 租约读，租约模式，leader 的租约如果没有到期，会直接返回本地状态机的数据
     }
 
     private void resetPendingStatusError(final Status st) {

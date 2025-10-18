@@ -612,7 +612,7 @@ public class Replicator implements ThreadId.OnError {
         final long dueTime = startMs + this.options.getDynamicHeartBeatTimeoutMs();
         try {
             this.heartbeatTimer = this.timerManager.schedule(() -> onTimeout(this.id), dueTime - Utils.nowMs(),
-                TimeUnit.MILLISECONDS);
+                TimeUnit.MILLISECONDS);//[节点启动 7] 心跳循环执行，这玩意会调用 setError，从而发起心跳
         } catch (final Exception e) {
             LOG.error("Replicator {} fail to schedule heartbeat timer ", this, e);
             onTimeout(this.id);
@@ -820,7 +820,7 @@ public class Replicator implements ThreadId.OnError {
 
                         @Override
                         public void run(final Status status) {
-                            onRpcReturned(Replicator.this.id, RequestType.AppendEntries, status, request,
+                            onRpcReturned(Replicator.this.id, RequestType.AppendEntries, status, request,//[通讯 5] leader 通过 rpcService 主动向 follow 发送请求，最终由 leader 的 replicator 针对 rpc 进行响应
                                 getResponse(), seq, stateVersion, monotonicSendTimeMs);
                         }
 
@@ -919,7 +919,7 @@ public class Replicator implements ThreadId.OnError {
         r.lastRpcSendTimestamp = Utils.monotonicMs();
         r.startHeartbeatTimer(Utils.nowMs());
         // id.unlock in sendEmptyEntries
-        r.sendProbeRequest();
+        r.sendProbeRequest();//[节点启动 4] 这里会调用 sendEmptyEntries
         return r.id;
     }
 
@@ -1036,7 +1036,7 @@ public class Replicator implements ThreadId.OnError {
         final long dueTime = startTimeMs + this.options.getDynamicHeartBeatTimeoutMs();
         try {
             LOG.debug("Blocking {} for {} ms", this.options.getPeerId(), this.options.getDynamicHeartBeatTimeoutMs());
-            this.blockTimer = this.timerManager.schedule(() -> onBlockTimeout(this.id), dueTime - Utils.nowMs(),
+            this.blockTimer = this.timerManager.schedule(() -> onBlockTimeout(this.id), dueTime - Utils.nowMs(),//[sendEntries0] 执行入口，定时任务
                 TimeUnit.MILLISECONDS);
             this.statInfo.runningState = RunningState.BLOCKING;
             unlockId();
@@ -1086,7 +1086,7 @@ public class Replicator implements ThreadId.OnError {
                 r.destroy();
             }
         } else if (errorCode == RaftError.ETIMEDOUT.getNumber()) {
-            RpcUtils.runInThread(() -> sendHeartbeat(id));
+            RpcUtils.runInThread(() -> sendHeartbeat(id));//[节点启动 8] 心跳执行，这个会被循环周期调用
         } else {
             // noinspection ConstantConditions
             Requires.requireTrue(false, "Unknown error code " + errorCode + " for replicator: " + r);
@@ -1342,7 +1342,7 @@ public class Replicator implements ThreadId.OnError {
                 }
                 try {
                     switch (queuedPipelinedResponse.requestType) {
-                        case AppendEntries:
+                        case AppendEntries://[ 处理日志请求]
                             continueSendEntries = onAppendEntriesReturned(id, inflight, queuedPipelinedResponse.status,
                                 (AppendEntriesRequest) queuedPipelinedResponse.request,
                                 (AppendEntriesResponse) queuedPipelinedResponse.response, rpcSendTime, startTimeMs, r);
@@ -1370,8 +1370,8 @@ public class Replicator implements ThreadId.OnError {
                 LOG.debug(sb.toString());
             }
             if (continueSendEntries) {
-                // unlock in sendEntries.
-                r.sendEntries();
+                // unlock in sendEntries.88
+                r.sendEntries();//[节点启动 6] replicator 探测完毕后，将会调用 sendEntries 方法
             }
         }
     }
@@ -1528,7 +1528,7 @@ public class Replicator implements ThreadId.OnError {
         if (entriesSize > 0) {
             if (r.options.getReplicatorType().isFollower()) {
                 // Only commit index when the response is from follower.
-                r.options.getBallotBox().commitAt(r.nextIndex, r.nextIndex + entriesSize - 1, r.options.getPeerId());
+                r.options.getBallotBox().commitAt(r.nextIndex, r.nextIndex + entriesSize - 1, r.options.getPeerId());//[投票逻辑]
             }
             if (LOG.isDebugEnabled()) {
                 LOG.debug("Replicated logs in [{}, {}] to peer {}", r.nextIndex, r.nextIndex + entriesSize - 1,
@@ -1596,7 +1596,7 @@ public class Replicator implements ThreadId.OnError {
         try {
             long prevSendIndex = -1;
             while (true) {
-                final long nextSendingIndex = getNextSendIndex();
+                final long nextSendingIndex = getNextSendIndex();//[节点启动 7] sendEntries 获取偏移量
                 if (nextSendingIndex > prevSendIndex) {
                     if (sendEntries(nextSendingIndex)) {
                         prevSendIndex = nextSendingIndex;

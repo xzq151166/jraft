@@ -128,7 +128,7 @@ public class ReplicatorGroupImpl implements ReplicatorGroup {
                 return false;
             }
         }
-        final ThreadId rid = Replicator.start(opts, this.raftOptions);
+        final ThreadId rid = Replicator.start(opts, this.raftOptions);//[启动复制组 0] 入口
         if (rid == null) {
             LOG.error("Fail to start replicator to peer={}, replicatorType={}, groupId={}.", peer, replicatorType,
                 this.commonOptions.getGroupId());

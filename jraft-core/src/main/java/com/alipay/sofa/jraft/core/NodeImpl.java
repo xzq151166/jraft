@@ -297,7 +297,7 @@ public class NodeImpl implements Node, RaftServerService {
                                                                                                           throws Exception {
             if (event.shutdownLatch != null) {
                 if (!this.tasks.isEmpty()) {
-                    executeApplyingTasks(this.tasks);
+                    executeApplyingTasks(this.tasks);//[任务执行 0] 在 Disruptor 队列中的任务被取出来执行，这里是开始执行的入口
                     reset();
                 }
                 final int num = GLOBAL_NUM_NODES.decrementAndGet();
@@ -918,7 +918,7 @@ public class NodeImpl implements Node, RaftServerService {
 
         // Init timers
         final String suffix = getNodeId().toString();
-        String name = "JRaft-VoteTimer-" + suffix;
+        String name = "JRaft-VoteTimer-" + suffix;//[nodeImpl 创建初始化 2] 投票线程
         this.voteTimer = new RepeatedTimer(name, this.options.getElectionTimeoutMs(), TIMER_FACTORY.getVoteTimer(
             this.options.isSharedVoteTimer(), name)) {
 
@@ -932,7 +932,7 @@ public class NodeImpl implements Node, RaftServerService {
                 return randomTimeout(timeoutMs);
             }
         };
-        name = "JRaft-ElectionTimer-" + suffix;
+        name = "JRaft-ElectionTimer-" + suffix;//[nodeImpl 创建初始化 3] 选举线程
         this.electionTimer = new RepeatedTimer(name, this.options.getElectionTimeoutMs(),
             TIMER_FACTORY.getElectionTimer(this.options.isSharedElectionTimer(), name)) {
 
@@ -955,7 +955,7 @@ public class NodeImpl implements Node, RaftServerService {
                 handleStepDownTimeout();
             }
         };
-        name = "JRaft-SnapshotTimer-" + suffix;
+        name = "JRaft-SnapshotTimer-" + suffix;//[nodeImpl 创建初始化 4] 快照线程[nodeImpl 创建初始化 3] 选举线程
         this.snapshotTimer = new RepeatedTimer(name, this.options.getSnapshotIntervalSecs() * 1000,
             TIMER_FACTORY.getSnapshotTimer(this.options.isSharedSnapshotTimer(), name)) {
 
@@ -985,13 +985,13 @@ public class NodeImpl implements Node, RaftServerService {
 
         this.configManager = new ConfigurationManager();
 
-        this.applyDisruptor = DisruptorBuilder.<LogEntryAndClosure> newInstance() //
+        this.applyDisruptor = DisruptorBuilder.<LogEntryAndClosure> newInstance() //[nodeImpl 创建初始化 5] 队列任务执行初始化
             .setRingBufferSize(this.raftOptions.getDisruptorBufferSize()) //
             .setEventFactory(new LogEntryAndClosureFactory()) //
             .setThreadFactory(new NamedThreadFactory("JRaft-NodeImpl-Disruptor-", true)) //
             .setProducerType(ProducerType.MULTI) //
             .setWaitStrategy(new BlockingWaitStrategy()) //
-            .build();
+            .build();//[nodeImpl 创建初始化 6] LogEntryAndClosureHandler 是 nodeImpl 执行的处理器，也就是处理日志条目的处理器
         this.applyDisruptor.handleEventsWith(new LogEntryAndClosureHandler());
         this.applyDisruptor.setDefaultExceptionHandler(new LogExceptionHandler<Object>(getClass().getSimpleName()));
         this.applyQueue = this.applyDisruptor.start();
@@ -1052,7 +1052,7 @@ public class NodeImpl implements Node, RaftServerService {
 
         // TODO RPC service and ReplicatorGroup is in cycle dependent, refactor it
         this.replicatorGroup = new ReplicatorGroupImpl();
-        this.rpcService = new DefaultRaftClientService(this.replicatorGroup, this.options.getAppendEntriesExecutors());
+        this.rpcService = new DefaultRaftClientService(this.replicatorGroup, this.options.getAppendEntriesExecutors());//[nodeImpl 创建初始化 7] rpc 服务注入节点
         final ReplicatorGroupOptions rgOpts = new ReplicatorGroupOptions();
         rgOpts.setHeartbeatTimeoutMs(heartbeatTimeout(this.options.getElectionTimeoutMs()));
         rgOpts.setElectionTimeoutMs(this.options.getElectionTimeoutMs());
@@ -1070,7 +1070,7 @@ public class NodeImpl implements Node, RaftServerService {
         if (!this.rpcService.init(this.options)) {
             LOG.error("Fail to init rpc service.");
             return false;
-        }
+        }//[nodeImpl 创建初始化 8] replicatorGroup 也就是副本同步组，也需要 init 中进行初始化，副本同步的逻辑就在于此
         this.replicatorGroup.init(new NodeId(this.groupId, this.serverId), rgOpts);
 
         this.readOnlyService = new ReadOnlyServiceImpl();
@@ -1112,7 +1112,7 @@ public class NodeImpl implements Node, RaftServerService {
         if (this.conf.isStable() && this.conf.getConf().size() == 1 && this.conf.getConf().contains(this.serverId)) {
             // The group contains only this server which must be the LEADER, trigger
             // the timer immediately.
-            electSelf();
+            electSelf();//[nodeImpl 创建初始化 9] 选举自己
         } else {
             this.writeLock.unlock();
         }
@@ -1179,14 +1179,14 @@ public class NodeImpl implements Node, RaftServerService {
                     .setTerm(this.currTerm) //
                     .setLastLogIndex(lastLogId.getIndex()) //
                     .setLastLogTerm(lastLogId.getTerm()) //
-                    .build();
+                    .build();//[节点启动 0] 选举 rpc
                 this.rpcService.requestVote(peer.getEndpoint(), done.request, done);
             }
 
             this.metaStorage.setTermAndVotedFor(this.currTerm, this.serverId);
             this.voteCtx.grant(this.serverId);
             if (this.voteCtx.isGranted()) {
-                becomeLeader();
+                becomeLeader();//[节点启动 1] 选举的时候成功，自己调用 becomeLeader 试图成为 leader
             }
         } finally {
             this.writeLock.unlock();
@@ -1249,7 +1249,7 @@ public class NodeImpl implements Node, RaftServerService {
         // Start learner's replicators
         for (final PeerId peer : this.conf.listLearners()) {
             LOG.debug("Node {} add a learner replicator, term={}, peer={}.", getNodeId(), this.currTerm, peer);
-            if (!this.replicatorGroup.addReplicator(peer, ReplicatorType.Learner)) {
+            if (!this.replicatorGroup.addReplicator(peer, ReplicatorType.Learner)) {//[节点启动 3] becomeLeader 方法在启动中将会拉起来一个 replicatorGroup，用于负责对每一个 follow 进行日志同步行为
                 LOG.error("Fail to add a learner replicator, peer={}.", peer);
             }
         }
@@ -1363,7 +1363,7 @@ public class NodeImpl implements Node, RaftServerService {
         this.writeLock.lock();
         try {
             final int size = tasks.size();
-            if (this.state != State.STATE_LEADER) {
+            if (this.state != State.STATE_LEADER) {//[任务执行 1] 如果不是 leader，明显就是不能 apply
                 final Status st = new Status();
                 if (this.state != State.STATE_TRANSFERRING) {
                     st.setError(RaftError.EPERM, "Is not leader.");
@@ -1373,7 +1373,7 @@ public class NodeImpl implements Node, RaftServerService {
                 LOG.debug("Node {} can't apply, status={}.", getNodeId(), st);
                 final List<Closure> dones = tasks.stream().map(ele -> ele.done)
                         .filter(Objects::nonNull).collect(Collectors.toList());
-                ThreadPoolsFactory.runInThread(this.groupId, () -> {
+                ThreadPoolsFactory.runInThread(this.groupId, () -> {//[任务执行 2] 如果不是 leader 节点，就直接调用回调接口的 error 接口，直接结束任务执行，并通知调用者
                     for (final Closure done : dones) {
                         done.run(st);
                     }
@@ -1394,7 +1394,7 @@ public class NodeImpl implements Node, RaftServerService {
                     }
                     continue;
                 }
-                if (!this.ballotBox.appendPendingTask(this.conf.getConf(),
+                if (!this.ballotBox.appendPendingTask(this.conf.getConf(),//[任务执行 2.1] 这里是正儿八经的投票逻辑
                     this.conf.isStable() ? null : this.conf.getOldConf(), task.done)) {
                     ThreadPoolsFactory.runClosureInThread(this.groupId, task.done, new Status(RaftError.EINTERNAL, "Fail to append task."));
                     task.reset();
@@ -1406,7 +1406,7 @@ public class NodeImpl implements Node, RaftServerService {
                 entries.add(task.entry);
                 task.reset();
             }
-            this.logManager.appendEntries(entries, new LeaderStableClosure(entries));
+            this.logManager.appendEntries(entries, new LeaderStableClosure(entries));//[任务提交 4] 保把日志存到本地，这里有一个 LeaderStableClosure，其中有一个 NodeImpl.this.ballotBox.commitAt 回调方法，实现了投票统计，这个比较隐蔽，但是是必要了解的脉络
             // update conf.first
             checkAndSetConfiguration(true);
         } finally {
@@ -1434,7 +1434,7 @@ public class NodeImpl implements Node, RaftServerService {
     }
 
     @Override
-    public void readIndex(final byte[] requestContext, final ReadIndexClosure done) {
+    public void readIndex(final byte[] requestContext, final ReadIndexClosure done) {//[node1] 读数据入口
         readIndex(this.raftOptions.getReadOnlyOptions(), requestContext, done);
     }
 
@@ -1509,7 +1509,7 @@ public class NodeImpl implements Node, RaftServerService {
         this.readLock.lock();
         try {
             switch (this.state) {
-                case STATE_LEADER:
+                case STATE_LEADER://[readerIndex5] 读 leader，保证线性一致性读，也就是传说中的读写强一致，读 leader 的关键前提是确保 leader 依然是 leader
                     readLeader(request, ReadIndexResponse.newBuilder(), done);
                     break;
                 case STATE_FOLLOWER:
@@ -1546,7 +1546,7 @@ public class NodeImpl implements Node, RaftServerService {
         final ReadIndexRequest newRequest = ReadIndexRequest.newBuilder() //
             .mergeFrom(request) //
             .setPeerId(this.leaderId.toString()) //
-            .build();
+            .build();//[readerIndex5] 读 leader，保证线性一致性读，也就是传说中的读写强一致，读 leader 的关键前提是确保 leader 依然是 leader
         this.rpcService.readIndex(this.leaderId.getEndpoint(), newRequest, -1, closure);
     }
 
@@ -1602,7 +1602,7 @@ public class NodeImpl implements Node, RaftServerService {
                 for (final PeerId peer : peers) {
                     if (peer.equals(this.serverId)) {
                         continue;
-                    }
+                    }//[节点启动 5] replicator 启动完毕后，也需要定时跟 follows 进行心跳通讯，确保 follows 是活跃的
                     this.replicatorGroup.sendHeartbeat(peer, heartbeatDone);
                 }
                 break;
@@ -1616,14 +1616,14 @@ public class NodeImpl implements Node, RaftServerService {
     }
 
     @Override
-    public void apply(final Task task) {
+    public void apply(final Task task) {//[node2] 写入口，很关键的接口，提交的是一个 task，OFAJRaft 框架中最核心的写入接口，用于向 Raft 集群提交任务（Task）。其本质是将客户端请求转化为日志条目（Log Entry），通过 Raft 共识算法复制到集群多数节点，最终应用到业务状态机（StateMachine）以实现分布式一致性
         if (this.shutdownLatch != null) {
             ThreadPoolsFactory.runClosureInThread(this.groupId, task.getDone(), new Status(RaftError.ENODESHUTDOWN, "Node is shutting down."));
             throw new IllegalStateException("Node is shutting down");
         }
         Requires.requireNonNull(task, "Null task");
 
-        final LogEntry entry = new LogEntry();
+        final LogEntry entry = new LogEntry();//[日志 0] 接收到了请求，开始日志处理
         entry.setData(task.getData());
 
         final EventTranslator<LogEntryAndClosure> translator = (event, sequence) -> {
@@ -1639,7 +1639,7 @@ public class NodeImpl implements Node, RaftServerService {
             break;
           case NonBlocking:
           default:
-            if (!this.applyQueue.tryPublishEvent(translator)) {
+            if (!this.applyQueue.tryPublishEvent(translator)) {//[日志 1] 放到状态机种去执行正式的业务逻辑
               String errorMsg = "Node is busy, has too many tasks, queue is full and bufferSize="+ this.applyQueue.getBufferSize();
                 ThreadPoolsFactory.runClosureInThread(this.groupId, task.getDone(),
                   new Status(RaftError.EBUSY, errorMsg));
@@ -2359,14 +2359,14 @@ public class NodeImpl implements Node, RaftServerService {
         }
         final ConfigurationChangeDone configurationChangeDone = new ConfigurationChangeDone(this.currTerm, leaderStart);
         // Use the new_conf to deal the quorum of this very log
-        if (!this.ballotBox.appendPendingTask(newConf, oldConf, configurationChangeDone)) {
+        if (!this.ballotBox.appendPendingTask(newConf, oldConf, configurationChangeDone)) {//[投票入口 0] 把投票完后的处理逻辑提交到投票箱，等待投票玩就可以处理
             ThreadPoolsFactory.runClosureInThread(this.groupId, configurationChangeDone, new Status(
                 RaftError.EINTERNAL, "Fail to append task."));
             return;
         }
         final List<LogEntry> entries = new ArrayList<>();
         entries.add(entry);
-        this.logManager.appendEntries(entries, new LeaderStableClosure(entries));
+        this.logManager.appendEntries(entries, new LeaderStableClosure(entries));//[投票入口 1] 追加日志
         checkAndSetConfiguration(false);
     }
 
@@ -2566,7 +2566,7 @@ public class NodeImpl implements Node, RaftServerService {
                     becomeLeader();
                 }
             }
-        } finally {
+        } finally {//
             this.writeLock.unlock();
         }
     }
@@ -2593,7 +2593,7 @@ public class NodeImpl implements Node, RaftServerService {
             if (!status.isOk()) {
                 LOG.warn("Node {} RequestVote to {} error: {}.", this.node.getNodeId(), this.peer, status);
             } else {
-                this.node.handleRequestVoteResponse(this.peer, this.term, getResponse());
+                this.node.handleRequestVoteResponse(this.peer, this.term, getResponse());//[投票入口 0]
             }
         }
     }

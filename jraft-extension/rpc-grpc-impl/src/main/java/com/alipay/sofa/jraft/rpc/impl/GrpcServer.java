@@ -190,7 +190,7 @@ public class GrpcServer implements RpcServer {
                         executor = this.defaultExecutor;
                     }
 
-                    if (executor != null) {
+                    if (executor != null) {//[rpc 处理器 1] grpc 线程执行
                         executor.execute(() -> processor.handleRequest(rpcCtx, request));
                     } else {
                         processor.handleRequest(rpcCtx, request);
@@ -202,7 +202,7 @@ public class GrpcServer implements RpcServer {
                 .addMethod(method, handler) //
                 .build();
 
-        this.handlerRegistry
+        this.handlerRegistry  //[rpc 处理器 2] 把 handler 进行注册
             .addService(ServerInterceptors.intercept(serviceDef, this.serverInterceptors.toArray(new ServerInterceptor[0])));
     }
 

@@ -260,7 +260,7 @@ public class MpscSingleThreadExecutor implements SingleThreadExecutor {
             MpscSingleThreadExecutor.this.worker = new Worker(Thread.currentThread());
 
             try {
-                MpscSingleThreadExecutor.this.worker.run();
+                MpscSingleThreadExecutor.this.worker.run();//[通讯 2] 线程池执行
             } catch (final Throwable t) {
                 LOG.warn("Unexpected exception from executor: ", t);
             } finally {
@@ -310,7 +310,7 @@ public class MpscSingleThreadExecutor implements SingleThreadExecutor {
         @Override
         public void run() {
             for (;;) {
-                final Runnable task = pollTask();
+                final Runnable task = pollTask();//[通讯 3] 队列中取出任务
                 if (task == null) {
                     // wait task
                     synchronized (this) {
@@ -333,7 +333,7 @@ public class MpscSingleThreadExecutor implements SingleThreadExecutor {
                     continue;
                 }
 
-                runTask(task);
+                runTask(task);//[通讯 4] 执行任务
 
                 if (isShutdown()) {
                     break;

@@ -86,7 +86,7 @@ public class RaftRpcServerFactory {
     public static RpcServer createRaftRpcServer(final Endpoint endpoint, final Executor raftExecutor,
                                                 final Executor cliExecutor, final Executor pingExecutor) {
         final RpcServer rpcServer = RpcFactoryHelper.rpcFactory().createRpcServer(endpoint);
-        addRaftRequestProcessors(rpcServer, raftExecutor, cliExecutor, pingExecutor);
+        addRaftRequestProcessors(rpcServer, raftExecutor, cliExecutor, pingExecutor);//[rpc 处理器 0] 添加过程
         return rpcServer;
     }
 

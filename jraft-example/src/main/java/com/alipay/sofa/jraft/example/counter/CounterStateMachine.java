@@ -83,7 +83,7 @@ public class CounterStateMachine extends StateMachineAdapter {
 
     @Override
     public void onApply(final Iterator iter) {
-        while (iter.hasNext()) {
+        while (iter.hasNext()) {//=== 这个计数器代表什么，分布式一致性的测试吗，明日写一个测试用例实现缓存测试，看看是否能够去完成?
             long current = 0;
             CounterOperation counterOperation = null;
 

@@ -292,7 +292,7 @@ public class Configuration implements Iterable<PeerId>, Copiable<Configuration> 
             final PeerId peer = new PeerId();
             int index;
             boolean isLearner = false;
-            if ((index = peerStr.indexOf(LEARNER_POSTFIX)) > 0) {
+            if ((index = peerStr.indexOf(LEARNER_POSTFIX)) > 0) {//Configuration这里有个 learner 节点的，“只听课，不发言” 的学生，说白了就是一个返单读负载的、无投票权的节点，挂了也不影响集群可用性
                 // It's a learner
                 peerStr = peerStr.substring(0, index);
                 isLearner = true;

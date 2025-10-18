@@ -105,7 +105,7 @@ public abstract class AbstractClientService implements ClientService {
 
     protected boolean initRpcClient(final int rpcProcessorThreadPoolSize) {
         final RaftRpcFactory factory = RpcFactoryHelper.rpcFactory();
-        this.rpcClient = factory.createRpcClient(factory.defaultJRaftClientConfigHelper(this.rpcOptions));
+        this.rpcClient = factory.createRpcClient(factory.defaultJRaftClientConfigHelper(this.rpcOptions));//[nodeImpl 创建初始化 2] rpc 客户端初始化细节，这里可以看看 grpc 是怎么把 request 传进来的
         configRpcClient(this.rpcClient);
         this.rpcClient.init(this.rpcOptions);
         this.rpcExecutor = ThreadPoolUtil.newBuilder() //

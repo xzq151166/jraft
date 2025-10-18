@@ -60,7 +60,7 @@ public final class JRaftUtils {
      * @param opts options of bootstrap
      * @return true if bootstrap success
      */
-    public static boolean bootstrap(final BootstrapOptions opts) throws InterruptedException {
+    public static boolean bootstrap(final BootstrapOptions opts) throws InterruptedException {//[node0] node 核心逻辑，从 bootstrap 开始，这个节点代表的应该就是一个客户端？
         final NodeImpl node = new NodeImpl(opts.getGroupId(), null);
         final boolean ret = node.bootstrap(opts);
         node.shutdown();
